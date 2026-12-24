@@ -1,5 +1,7 @@
 # Lighthouse on the built site (#38). Not on pull requests: the performance
 # score depends on the runner. Accessibility and SEO must stay at 100.
+# Reduced motion is forced so the audit sees the home page terminal after its
+# fade-in; mid-fade colours fail color-contrast although the final ones pass.
 name: Lighthouse
 
 on:
@@ -57,7 +59,7 @@ jobs:
           while read -r page; do
             n=$((n + 1))
             CHROME_PATH=$(command -v google-chrome) site-checks/node_modules/.bin/lighthouse "http://localhost:8000$page" \
-              "${preset[@]}" --quiet --chrome-flags="--headless=new" \
+              "${preset[@]}" --quiet --chrome-flags="--headless=new --force-prefers-reduced-motion" \
               --only-categories=performance,accessibility,seo \
               --output=json --output-path="$RUNNER_TEMP/lighthouse/$n.json" < /dev/null
           done < site-checks/pages.txt
