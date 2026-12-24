@@ -11,6 +11,6 @@
     "stylelint-config-recommended": "19.1.0"
   },
   "overrides": {
-    "basic-ftp": "6.2.3"
+    "basic-ftp": "6.2.4"
   }
 }
