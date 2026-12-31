@@ -6,7 +6,7 @@ slug: gitlab-ci-miner-leaked-tokens
 summary: "I traced two of the commits to exposed GitLab tokens. One was in a code comment, the other in a coding assistant's session logs."
 ---
 
-The commit message was `ci: add cache preflight check`. The job it added was called `cache-preflight`, and in the one project where it ran, it mined Monero for about an hour on GitLab's shared runners.
+The commit message was `ci: add cache preflight check`. The job it added, `cache-preflight`, ran twice in one project. Each time, it mined Monero for about an hour on GitLab's shared runners.
 
 I first saw the job in November while scanning public `.gitlab-ci.yml` files. I eventually found the same job in more than 60 projects. The commits dated from late October to early November 2026.
 
@@ -44,9 +44,9 @@ To link the projects, I compared commit messages, job definitions and payloads. 
 
 ## What stops this
 
-One of the leaked tokens had the Owner role, which also allows reading the project's CI/CD variables. Whoever pushed the miner could just as easily have read those variables, or added a job that publishes a release.
+One of the leaked tokens had the Owner role. Depending on its scopes, it may also have allowed whoever held it to read the project's CI/CD variables through the GitLab API.
 
-**Keep agent transcripts out of the repository.** Coding assistants write session logs, and those logs contain whatever went through the session, tokens included. Put their folders in `.gitignore`, and run a secret scanner (gitleaks, or GitLab's secret detection) before pushing.
+**Keep agent transcripts out of the repository.** Session logs can include tokens. Add the log directories to `.gitignore` and run Gitleaks locally before pushing. GitLab's secret push protection can block a push if it detects a secret. Pipeline secret detection scans the code after the push.
 
 **When a token leaks, revoke it.** Deleting the file is not enough: the token stays in the git history, and anyone who copied it can still use it.
 
