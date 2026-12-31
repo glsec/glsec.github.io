@@ -3,10 +3,10 @@ title: "How I found a Monero mining campaign in more than 60 GitLab projects"
 description: "Between late October and early November 2026, someone added a Monero miner to more than 60 public GitLab projects under the name cache-preflight."
 date: 2026-12-31
 slug: gitlab-ci-miner-leaked-tokens
-summary: "I traced two of the commits to exposed GitLab tokens. One was in a code comment, the other in a coding assistant’s session logs."
+summary: "I traced two of the commits to exposed GitLab tokens. One was in a code comment, the other in a coding assistant's session logs."
 ---
 
-The commit message was `ci: add cache preflight check`. The job it added was called `cache-preflight`, and in the projects where it ran it mined Monero for about an hour on GitLab's shared runners.
+The commit message was `ci: add cache preflight check`. The job it added was called `cache-preflight`, and in the one project where it ran, it mined Monero for about an hour on GitLab's shared runners.
 
 I first saw the job in November while scanning public `.gitlab-ci.yml` files. I eventually found the same job in more than 60 projects. The commits dated from late October to early November 2026.
 
@@ -34,17 +34,17 @@ To anyone skimming the pipeline afterwards, it was a passing job with an empty l
 
 In most projects the job never started. It was manual, and nobody pressed play. In some projects the appended job referenced a stage the file did not define, which made the whole configuration invalid, so every pipeline after that failed without running anything.
 
-On one night in late October, the job ran twice in one project. Each run lasted about 57 minutes on GitLab.com's shared runners. GitLab listed `api` as the source for both pipelines. Whoever started them may have used the same leaked token.
+On one night in late October, the job ran twice in one project. Each run lasted about 57 minutes on GitLab.com's shared runners. GitLab listed `api` as the source for both pipelines. Whoever started them may have used the project's leaked token.
 
 ## How it surfaced
 
 [glsec](https://github.com/glsec/glsec) flagged the cloud access key ID in the pre-signed URL as a hardcoded credential ([GL088](/rules/GL088/)). I spotted the miner when I opened the file to check the finding.
 
-To link the projects, I compared commit messages, job definitions and payloads. I notified each owner through a confidential issue and reported the campaign to GitLab. I later updated glsec to flag literal base64 payloads decoded into files ([GL011](/rules/GL011/)). That's how the job wrote the miner's configuration.
+To link the projects, I compared commit messages, job definitions and payloads. I notified each owner through a confidential issue and reported the campaign to GitLab. I later updated glsec to flag literal base64 payloads decoded into files ([GL011](/rules/GL011/)), the step the job used to write the miner's configuration.
 
 ## What stops this
 
-One of the leaked tokens had the Owner role, which also allows reading the project's CI/CD variables. Whoever pushed the miner could just as easily have added a job to publish a release.
+One of the leaked tokens had the Owner role, which also allows reading the project's CI/CD variables. Whoever pushed the miner could just as easily have read those variables, or added a job that publishes a release.
 
 **Keep agent transcripts out of the repository.** Coding assistants write session logs, and those logs contain whatever went through the session, tokens included. Put their folders in `.gitignore`, and run a secret scanner (gitleaks, or GitLab's secret detection) before pushing.
 
