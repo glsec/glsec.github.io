@@ -46,7 +46,7 @@ To link the projects, I compared commit messages, job definitions and payloads. 
 
 One of the leaked tokens had the Owner role. Depending on its scopes, it may also have allowed whoever held it to read the project's CI/CD variables through the GitLab API.
 
-**Keep agent transcripts out of the repository.** Session logs can include tokens. Add the log directories to `.gitignore` and run Gitleaks locally before pushing. GitLab's secret push protection can block a push if it detects a secret. Pipeline secret detection scans the code after the push.
+**Keep agent transcripts out of the repository.** Session logs can include tokens. Add the log directories to `.gitignore` and run Gitleaks locally before pushing. GitLab's secret push protection (Ultimate) can block a push if it detects a secret. Pipeline secret detection, available on every tier, scans the code after the push.
 
 **When a token leaks, revoke it.** Deleting the file is not enough: the token stays in the git history, and anyone who copied it can still use it.
 
