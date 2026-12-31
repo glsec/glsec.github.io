@@ -1,20 +1,20 @@
 ---
-title: "A leaked GitLab token, a fake cache job, and an hour of mining on shared runners"
-description: "In October and November 2026 someone used GitLab tokens leaked in public repositories to plant a crypto-miner job in more than 60 projects. How the chain worked, how it surfaced, and what stops it."
+title: "How I found a Monero mining campaign in more than 60 GitLab projects"
+description: "Between late October and early November 2026, someone added a Monero miner to more than 60 public GitLab projects under the name cache-preflight."
 date: 2026-12-31
 slug: gitlab-ci-miner-leaked-tokens
-summary: "Tokens leaked in code comments and committed AI chat logs were used to push a disguised mining job into public GitLab projects. The job looked like CI housekeeping."
+summary: "I traced two of the commits to exposed GitLab tokens. One was in a code comment, the other in a coding assistant’s session logs."
 ---
 
 The commit message was `ci: add cache preflight check`. The job it added was called `cache-preflight`, and in the projects where it ran it mined Monero for about an hour on GitLab's shared runners.
 
-I came across it in November while scanning public `.gitlab-ci.yml` files. It turned out to be one of more than 60 projects that got the same commit between late October and early November 2026. None of the owners had written it.
+I first saw the job in November while scanning public `.gitlab-ci.yml` files. I eventually found the same job in more than 60 projects. The commits dated from late October to early November 2026.
 
 ## How it got in
 
-In the first two projects I traced back, the token had been public for weeks or months. In one, a project access token sat in a code comment. In another, the token was inside AI coding-assistant session logs that had been committed along with the code (a `chats/` folder of JSONL transcripts and a `logs.json`). Across the other projects, several token names point the same way: they are named after the AI coding tools they were created for.
+In the first two projects I traced back, the token had been public for weeks or months. In one, a project access token sat in a code comment. In another, the token was inside AI coding-assistant session logs that had been committed along with the code (a `chats/` folder of JSONL transcripts and a `logs.json`). Several tokens in other projects were named after AI coding tools, but I couldn't verify how those tokens leaked.
 
-Whoever collected those tokens pushed the commit with them. The author is the token's own identity: a project access token bot in some projects, and in the others the owner's own account, most likely through a personal access token. Nothing in the history looks like an outsider, because as far as GitLab is concerned it wasn't one.
+In some projects, GitLab listed a project access token bot as the commit author. In others, it listed the project owner, suggesting someone may have used a personal access token.
 
 The commits came in bursts. Two projects got theirs one minute apart, and about sixty within half a day. It looks automated.
 
@@ -34,23 +34,23 @@ To anyone skimming the pipeline afterwards, it was a passing job with an empty l
 
 In most projects the job never started. It was manual, and nobody pressed play. In some projects the appended job referenced a stage the file did not define, which made the whole configuration invalid, so every pipeline after that failed without running anything.
 
-In one project it did run. Two pipelines on one night in late October each ran the job for about 57 minutes on GitLab.com's shared runners. Their source was `api`: they were not started by a push or by someone in the web UI, but through the API, most likely with the same leaked token. A manual job waits for whoever has enough access to the project to start it, and a working token is that access.
+On one night in late October, the job ran twice in one project. Each run lasted about 57 minutes on GitLab.com's shared runners. GitLab listed `api` as the source for both pipelines. Whoever started them may have used the same leaked token.
 
 ## How it surfaced
 
-A linter flagged one line. The pre-signed URL carries a cloud access key ID in its query string, and [glsec](https://github.com/glsec/glsec) reported that as a hardcoded credential ([GL088](/rules/GL088/)). Reading the file to check that finding showed the rest. glsec did not recognise the miner. It noticed an odd line, and the line was worth reading.
+[glsec](https://github.com/glsec/glsec) flagged the cloud access key ID in the pre-signed URL as a hardcoded credential ([GL088](/rules/GL088/)). I spotted the miner when I opened the file to check the finding.
 
-From the first two projects the rest followed: same commit message, same job, same payload, in public projects active around the same hours. I notified each owner through a confidential issue and reported the campaign to GitLab. Afterwards glsec learned to report a literal base64 payload decoded into a file ([GL011](/rules/GL011/)), the step that hid the miner's configuration.
+To link the projects, I compared commit messages, job definitions and payloads. I notified each owner through a confidential issue and reported the campaign to GitLab. I later updated glsec to flag literal base64 payloads decoded into files ([GL011](/rules/GL011/)). That's how the job wrote the miner's configuration.
 
 ## What stops this
 
-The miner is the least interesting part. Any job could have been planted the same way, and a job that reads CI/CD variables or pushes a release would have done more damage than one that burns compute. One of the leaked tokens had the Owner role, which also allows reading the project's CI/CD variables.
+One of the leaked tokens had the Owner role, which also allows reading the project's CI/CD variables. Whoever pushed the miner could just as easily have added a job to publish a release.
 
 **Keep agent transcripts out of the repository.** Coding assistants write session logs, and those logs contain whatever went through the session, tokens included. Put their folders in `.gitignore`, and run a secret scanner (gitleaks, or GitLab's secret detection) before pushing.
 
 **When a token leaks, revoke it.** Deleting the file is not enough: the token stays in the git history, and anyone who copied it can still use it.
 
-**Give tokens the smallest role and a short life.** A token used by a tool to read code or open merge requests needs neither Owner nor Maintainer. With the default branch protected so that only Maintainers can push, a Developer token cannot rewrite `.gitlab-ci.yml` there.
+**Limit token permissions and set a short expiry date.** A token used by a tool to read code or open merge requests needs neither Owner nor Maintainer. With the default branch protected so that only Maintainers can push, a Developer token cannot rewrite `.gitlab-ci.yml` there.
 
 **Look at how your pipelines start.** The pipeline list shows each pipeline's source. A pipeline from `api` in a project where nothing calls the API is worth a look, and so is any commit to `.gitlab-ci.yml` you did not write.
 
